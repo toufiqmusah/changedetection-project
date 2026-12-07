@@ -1,0 +1,31 @@
+{
+  "protocol": "five_conditions_v1",
+  "description": "Within-condition scene transfer. Keep complete videos disjoint. The last two categories are proposed defaults for team review.",
+  "categories": {
+    "baseline": {
+      "train": ["office", "PETS2006"],
+      "validation": ["pedestrians"],
+      "test": ["highway"]
+    },
+    "badWeather": {
+      "train": ["snowFall", "blizzard"],
+      "validation": ["wetSnow"],
+      "test": ["skating"]
+    },
+    "thermal": {
+      "train": ["corridor", "diningRoom", "park"],
+      "validation": ["lakeSide"],
+      "test": ["library"]
+    },
+    "dynamicBackground": {
+      "train": ["boats", "canoe", "fountain01", "overpass"],
+      "validation": ["fall"],
+      "test": ["fountain02"]
+    },
+    "nightVideos": {
+      "train": ["bridgeEntry", "busyBoulvard", "fluidHighway", "winterStreet"],
+      "validation": ["streetCornerAtNight"],
+      "test": ["tramStation"]
+    }
+  }
+}

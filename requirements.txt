@@ -1,0 +1,7 @@
+numpy
+scipy
+Pillow
+scikit-learn
+joblib
+matplotlib
+imageio-ffmpeg
