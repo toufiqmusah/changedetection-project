@@ -20,7 +20,7 @@ def feature_source_id():
     return hashlib.sha256(source).hexdigest()[:16]
 
 
-def collect(root, category, videos, frames, rng, pixels_per_class=None, validation_pixels=5000):
+def collect(root, category, videos, frames, rng, pixel_fraction=None, validation_pixels=5000):
     xs, ys, origins, records = [], [], [], []
     for video_index, video in enumerate(videos):
         sequence = CDNetSequence(root / category / video)
@@ -28,15 +28,13 @@ def collect(root, category, videos, frames, rng, pixels_per_class=None, validati
         for index, frame_id in enumerate(ids, 1):
             sample = sequence.load_frame(frame_id)
             labels, valid = sample["mask"].ravel(), sample["valid"].ravel()
-            if pixels_per_class is None:
-                candidates = np.flatnonzero(valid)
+            candidates = np.flatnonzero(valid)
+            if pixel_fraction is None:
                 chosen = rng.choice(candidates, min(validation_pixels, len(candidates)), replace=False)
             else:
-                groups = []
-                for label in [0, 1]:
-                    candidates = np.flatnonzero(valid & (labels == label))
-                    groups.append(rng.choice(candidates, min(pixels_per_class, len(candidates)), replace=False))
-                chosen = np.concatenate(groups)
+                # Uniform sampling preserves the class mix approximately, without class caps.
+                count = max(1, int(len(candidates) * pixel_fraction)) if len(candidates) else 0
+                chosen = rng.choice(candidates, count, replace=False)
             records.append({"video": video, "frame_id": frame_id,
                             "valid_pixels": int(valid.sum()), "sampled_pixels": len(chosen),
                             "foreground_samples": int(labels[chosen].sum()), "roi_policy": sequence.roi_policy})
@@ -67,12 +65,15 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=Path("data/features"))
     parser.add_argument("--train-frames", type=int, default=200, help="Per training video; 0 = all eligible frames")
     parser.add_argument("--validation-frames", type=int, default=100, help="Per validation video; 0 = all eligible frames")
-    parser.add_argument("--pixels-per-class", type=int, default=150)
+    parser.add_argument("--train-pixel-fraction", type=float, default=0.20,
+                        help="Fraction of valid ROI pixels sampled per training frame (default: 0.20)")
     parser.add_argument("--validation-pixels", type=int, default=5000)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    if min(args.train_frames, args.validation_frames) < 0 or min(args.pixels_per_class, args.validation_pixels) < 1:
-        parser.error("Frame counts must be nonnegative and pixel caps positive")
+    if min(args.train_frames, args.validation_frames) < 0 or args.validation_pixels < 1:
+        parser.error("Frame counts must be nonnegative and validation pixel cap positive")
+    if not 0 < args.train_pixel_fraction <= 1:
+        parser.error("train-pixel-fraction must be greater than 0 and at most 1")
     config = load_splits(args.splits)
     categories = args.categories or list(config["categories"])
     if len(set(categories)) != len(categories) or any(c not in config["categories"] for c in categories):
@@ -92,7 +93,7 @@ def main():
         # Reset per category so selecting a subset does not change the samples.
         rng = np.random.default_rng(args.seed)
         X, y, train_origins, training = collect(root, category, split["train"], args.train_frames, rng,
-                                               pixels_per_class=args.pixels_per_class)
+                                               pixel_fraction=args.train_pixel_fraction)
         V, v, validation_origins, validation = collect(root, category, split["validation"],
             args.validation_frames, rng, validation_pixels=args.validation_pixels)
         path = args.output_dir / f"{category}.npz"
@@ -104,7 +105,9 @@ def main():
                     "feature_names": TEMPORAL_FEATURE_NAMES, "feature_source_id": feature_source_id(),
                     "history_lags": HISTORY_LAGS, "fixed_initialization_window": False,
                     "label_policy": LABEL_POLICY, "train_frames_per_video": args.train_frames,
-                    "validation_frames_per_video": args.validation_frames, "pixels_per_class": args.pixels_per_class,
+                    "validation_frames_per_video": args.validation_frames,
+                    "train_pixel_fraction": args.train_pixel_fraction,
+                    "training_sampling": "Uniform without replacement from valid ROI pixels per frame; floor(fraction * valid_pixels), minimum 1 for nonempty frames; no class balancing",
                     "validation_pixels_per_frame": args.validation_pixels,
                     "training_frames": training, "validation_frames": validation,
                     "training_counts": {"background": int((y == 0).sum()), "foreground": int((y == 1).sum())},
