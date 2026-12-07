@@ -14,13 +14,16 @@ def main():
     parser.add_argument("--results-dir", type=Path, default=Path("results"))
     args = parser.parse_args()
     rows = []
+
     for path in sorted(args.results_dir.rglob("metrics.json")):
         record = json.loads(path.read_text())
         if "summary" in record:
             rows.append({**record["summary"], "run_path": str(path.parent)})
+    
     if not rows:
         parser.error("No completed runs with the current summary format")
     seen, conditions = set(), {}
+    
     for row in rows:
         key = (row["model"], row["category"], row["features"])
         if key in seen:
@@ -30,13 +33,16 @@ def main():
         if row["category"] in conditions and signature != conditions[row["category"]]:
             parser.error(f"Incompatible samples/splits/test coverage in {row['category']}; do not mix budgets")
         conditions[row["category"]] = signature
+
     args.results_dir.mkdir(parents=True, exist_ok=True)
     write_csv(args.results_dir / "comparison.csv", rows)
     plt = plotting()
+
     categories = sorted(conditions)
     variants = sorted({(r["model"], r["features"]) for r in rows})
     fig, axis = plt.subplots(figsize=(max(9, len(categories)*1.7), 5), constrained_layout=True)
     positions, width = np.arange(len(categories)), 0.8 / len(variants)
+    
     for index, (model, features) in enumerate(variants):
         values = [next((r["f1"] for r in rows if
                        (r["category"], r["model"], r["features"]) == (cat, model, features)), np.nan)
@@ -52,6 +58,7 @@ def main():
     fig.savefig(args.results_dir / "comparison_f1.png", dpi=180)
     fig.savefig(args.results_dir / "comparison_f1.pdf")
     plt.close(fig)
+    
     print(f"Combined {len(rows)} runs into {args.results_dir / 'comparison.csv'}")
 
 
