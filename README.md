@@ -1,12 +1,8 @@
 # CDnet change detection
 
-Run commands from this directory after installing `requirements.txt`.
+![ChangeDetection](assets/changedetection.gif)
 
-The separate [3D CNN baseline](cnn3d/README.md) learns from raw video clips using
-a lightweight residual-encoder U-Net. It has its own PyTorch environment and
-training entry point, alongside the sklearn experiments below.
-
-## Prepare and train
+## Data Preparation and Training
 
 ```bash
 python3 prepare_features.py --categories badWeather
@@ -49,7 +45,7 @@ by taking the pixel-wise RGB median of five earlier frames, at offsets of
 | Current grayscale intensity, edge strength and local texture variation |     3 | Describe the pixel's appearance and surroundings           |
 | Mean grayscale background difference in a 5 × 5 neighbourhood          |     1 | Capture nearby evidence of change                          |
 
-## All five conditions
+## Run All Five Conditions
 
 ```bash
 # No --categories means all five entries from the manifest.
@@ -59,14 +55,4 @@ for category in baseline badWeather thermal dynamicBackground nightVideos; do
   python3 train_svm.py --category "$category" --features adjacent
   python3 train_svm.py --category "$category" --features temporal
 done
-
-python3 summarize_results.py
 ```
-
-![Skating Change Detection](assets/skating.gif)
-
-
-### 3D CNN: longer clips and Kaggle
-
-See [cnn3d/README.md](cnn3d/README.md) for the 32/64-frame trainer, masked BCE +
-soft Dice loss, checkpoint resume, native-resolution evaluation, and Kaggle commands.
