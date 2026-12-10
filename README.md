@@ -1,4 +1,4 @@
-# CDnet change detection
+# LEARNING FROM MULTIPLE REPRESENTATIONS FOR ROBUST VIDEO CHANGE DETECTION
 
 ![ChangeDetection](assets/changedetection.gif)
 
