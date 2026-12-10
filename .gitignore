@@ -6,3 +6,9 @@ __pycache__
 *.log
 *.pyc
 .vscode
+cnn3d/results/
+results/
+results_raw/
+data/
+dataset2014/
+*.pt

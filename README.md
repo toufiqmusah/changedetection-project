@@ -64,3 +64,9 @@ python3 summarize_results.py
 ```
 
 ![Skating Change Detection](assets/skating.gif)
+
+
+### 3D CNN: longer clips and Kaggle
+
+See [cnn3d/README.md](cnn3d/README.md) for the 32/64-frame trainer, masked BCE +
+soft Dice loss, checkpoint resume, native-resolution evaluation, and Kaggle commands.
