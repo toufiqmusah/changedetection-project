@@ -1,6 +1,4 @@
-"""
-ResEnc Inspired Architecture.
-"""
+"""Small residual 3D U-Net; newest-frame segmentation from a causal RGB clip."""
 
 import torch
 from torch import nn
@@ -48,7 +46,7 @@ class SmallResEncUNet(nn.Module):
 
         for previous, current in zip(channels, channels[1:]):
             self.encoder.append(nn.Sequential(
-                ResidualBlock(previous, current, stride=(1, 2, 2)),
+                ResidualBlock(previous, current, stride=(2, 2, 2)),
                 ResidualBlock(current, current),
             ))
 
@@ -71,24 +69,34 @@ class SmallResEncUNet(nn.Module):
             skips.append(x)
         
         for block, skip in zip(self.decoder, reversed(skips[:-1])):
-            # Preserve temporal depth, restore the exact spatial skip dimensions.
+            # Restore exact time/height/width sizes, including odd dimensions.
             x = F.interpolate(x, size=skip.shape[2:], mode="nearest")
             x = block(torch.cat([x, skip], dim=1))
 
         return self.head(x)[:, :, -1]  # B × 1 × H × W logits for newest frame.
 
 
-def masked_loss(logits, target, valid):
-    """Mean BCE plus per-image soft Dice, excluding ignored pixels from both."""
-    valid = valid.to(logits.dtype)
-    target = target.to(logits.dtype)
-    bce = (F.binary_cross_entropy_with_logits(logits, target, reduction="none") * valid).sum()
-    bce = bce / valid.sum().clamp_min(1)
-    probability = torch.sigmoid(logits)
+def masked_loss(logits, target, valid, dice_weight=1.0):
+    """FP32 masked BCE + weighted per-image foreground soft Dice.
+
+    Ignore labels never contribute to either term. Images with no valid pixels
+    contribute zero. FP32 reductions avoid overflow under CUDA mixed precision.
+    """
+    if logits.shape != target.shape or logits.shape != valid.shape or logits.ndim != 4:
+        raise ValueError("Expected matching B x 1 x H x W tensors")
+    if dice_weight < 0:
+        raise ValueError("dice_weight must be nonnegative")
+    mask = valid.bool()
+    scores = torch.where(mask, logits.float(), 0.)
+    target = torch.where(mask, target.float(), 0.)
+    weights = mask.float()
+    bce = (F.binary_cross_entropy_with_logits(scores, target, reduction="none") * weights).sum()
+    bce = bce / weights.sum().clamp_min(1)
+    probability = torch.sigmoid(scores)
     dimensions = (1, 2, 3)
-    intersection = (probability * target * valid).sum(dimensions)
-    denominator = ((probability + target) * valid).sum(dimensions)
+    intersection = (probability * target * weights).sum(dimensions)
+    denominator = ((probability + target) * weights).sum(dimensions)
     dice = 1 - (2 * intersection + 1) / (denominator + 1)
-    nonempty = valid.sum(dimensions) > 0
+    nonempty = weights.sum(dimensions) > 0
     dice = (dice * nonempty).sum() / nonempty.sum().clamp_min(1)
-    return bce + dice
+    return bce + dice_weight * dice

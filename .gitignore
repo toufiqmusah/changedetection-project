@@ -10,4 +10,6 @@ dataset2014/
 data/
 results/
 archived_results/
-/summarize_results.py
+cnn3d/results/
+results_raw/
+*.pt
