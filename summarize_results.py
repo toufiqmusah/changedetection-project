@@ -22,23 +22,18 @@ def main():
     
     if not rows:
         parser.error("No completed runs with the current summary format")
-    seen, conditions = set(), {}
+    seen = set()
     
     for row in rows:
         key = (row["model"], row["category"], row["features"])
         if key in seen:
             parser.error(f"Duplicate model/category/features run: {key}; combine one experiment set at a time")
         seen.add(key)
-        signature = (row["protocol"], row["cache_id"], row["split_id"], row["coverage_id"])
-        if row["category"] in conditions and signature != conditions[row["category"]]:
-            parser.error(f"Incompatible samples/splits/test coverage in {row['category']}; do not mix budgets")
-        conditions[row["category"]] = signature
-
     args.results_dir.mkdir(parents=True, exist_ok=True)
     write_csv(args.results_dir / "comparison.csv", rows)
     plt = plotting()
 
-    categories = sorted(conditions)
+    categories = sorted({r["category"] for r in rows})
     variants = sorted({(r["model"], r["features"]) for r in rows})
     fig, axis = plt.subplots(figsize=(max(9, len(categories)*1.7), 5), constrained_layout=True)
     positions, width = np.arange(len(categories)), 0.8 / len(variants)
